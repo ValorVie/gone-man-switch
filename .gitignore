@@ -6,3 +6,34 @@ npm-debug.log
 .DS_Store
 ./data/
 gonemanswitch.db
+# Node
+node_modules/
+dist/
+# Python
+.venv
+__pycache__
+.pytest_cache/
+# macOS
+# Build artifacts
+dist
+*.egg-info
+.coverage
+.ruff_cache
+# 專案專用
+logs
+backups
+disabled
+# Test coverage output
+plugins/ecc-hooks/coverage
+# Personal settings
+settings/
+meassage/
+message/
+conversations/
+.claude/settings.local.json
+HEARTBEAT.md
+SOUL.md
+IDENTITY.md
+USER.md
+TOOLS.md
+BOOTSTRAP.md

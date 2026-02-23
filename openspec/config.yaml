@@ -1,0 +1,64 @@
+schema: spec-driven
+
+context: |
+  # Gone Man's Switch
+
+  ## 領域說明
+  「死人開關」網頁應用程式，允許使用者建立預設訊息，當使用者超過指定時間未活動（缺席）時，
+  系統會自動透過 Email、SMS 或 Telegram 將訊息傳送給指定的收件人。
+  系統會定期發送簽到（check-in）通知；若使用者未回應，訊息即自動送出。
+
+  ## 技術堆疊
+  - 執行環境：Node.js >= 18
+  - 後端框架：Express 4.x（搭配 express-async-handler）
+  - 樣板引擎：Pug 3.x（伺服器端渲染）
+  - 資料庫：SQLite 3（透過 sqlite / sqlite3 套件）
+  - 身份驗證：bcrypt + cookie-session
+  - 資料驗證：express-validator
+  - 日誌系統：winston
+  - 電子郵件：nodemailer（SMTP）
+  - 簡訊服務：Twilio SDK
+  - 即時通訊：Telegram Bot API
+  - 排程工作：node-schedule（cron 排程）
+  - 檔案上傳：multer（附件最大 20MB）
+  - 容器化：Docker + Docker Compose
+  - CI/CD：GitHub Actions（docker-publish 工作流程）
+
+  ## 專案結構
+  - app.js          — Express 應用程式設定與中介軟體註冊
+  - bin/www         — HTTP 伺服器進入點
+  - routes/         — Express 路由定義（account、checkin、messages、users、system）
+  - controllers/    — 請求處理器／商業邏輯
+  - services/       — 服務層（email、SMS、Telegram、加密）
+  - db/             — SQLite 資料庫設定與遷移
+  - jobs/           — 排程工作（簽到通知、訊息送出）
+  - middlewares/    — Express 中介軟體（認證、錯誤處理）
+  - views/          — Pug 樣板（伺服器端渲染 UI）
+  - public/         — 靜態資源（CSS、JS、圖片）
+  - logger.js       — Winston 日誌設定
+
+  ## 開發規範
+  - 語言：提交訊息與 AI 溝通使用繁體中文
+  - 提交格式：Conventional Commits，使用繁體中文類型
+    （功能、修正、文件、樣式、重構、測試、雜項、效能、整合）
+  - Git 工作流程：GitHub Flow + squash merge
+  - 版本管理：語意化版本（Semantic Versioning），目前版本 0.1.9
+  - 設定管理：環境變數（開發環境使用 .env，生產環境使用 Docker env）
+  - 開發標準：UDS Level 3（參見 .standards/ 目錄）
+
+  ## 核心領域概念
+  - 訊息（Message）：包含內容、傳送目的地與簽到設定的資料載體
+  - 簽到（Check-in）：定期通知使用者確認仍在活動中
+  - 傳送管道（Delivery Channels）：Email（SMTP）、SMS（Twilio）、Telegram（Bot API）
+  - 加密選項（Encryption Options）：不加密、系統密碼加密、自訂密碼加密
+  - 使用者角色（User Roles）：ADMIN（完整權限）、USER（僅訊息與帳戶管理）
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always include a "Non-goals" section
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
