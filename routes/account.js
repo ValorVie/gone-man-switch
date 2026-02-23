@@ -14,6 +14,9 @@ router.post("/", [authMiddleware.requireLoggedIn,
 
 router.post("/checkinDestinations", [authMiddleware.requireLoggedIn], accountController.updateCheckinDestinations);
 router.post("/settings", [authMiddleware.requireLoggedIn], accountController.updateSettings);
+router.get('/dailyCheckin', [authMiddleware.requireLoggedIn], accountController.getDailyCheckinSettings);
+router.post('/dailyCheckin', [authMiddleware.requireLoggedIn], accountController.updateDailyCheckinSettings);
+router.post('/dailyCheckin/regenerateToken', [authMiddleware.requireLoggedIn], accountController.regenerateDailyCheckinToken);
 router.post("/sendTestEmail", [authMiddleware.requireLoggedIn,
   ...accountController.sendTestEmailInputValidations], accountController.sendTestEmail);
 router.post("/sendTestSMSMessage", [authMiddleware.requireLoggedIn,

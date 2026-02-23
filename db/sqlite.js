@@ -20,6 +20,7 @@ async function initializeDatabase() {
 async function runMigrations() {
   await moveLastCheckinColumnToUserLevel();
   await addSupportForMultipleDeliveryDestinations();
+  await addDailyCheckinToken();
 }
 
 /**
@@ -134,6 +135,16 @@ async function addSupportForMultipleDeliveryDestinations() {
   }
 }
 
+/**
+ * Adds support for daily check-in reminders.
+ */
+async function addDailyCheckinToken() {
+  if (await doesTableExist('users')
+    && !await doesTableContainColumn('users', 'daily_checkin_token', 'TEXT')) {
+    await db.run('ALTER TABLE users ADD COLUMN daily_checkin_token TEXT');
+  }
+}
+
 async function createTables() {
   await db.run(
     `PRAGMA foreign_keys = ON`);
@@ -146,7 +157,8 @@ async function createTables() {
               created_at TEXT,
               last_checkin_at TEXT,
               checkin_destinations TEXT,
-              settings TEXT
+              settings TEXT,
+              daily_checkin_token TEXT
           )`);
   await db.run(
     `CREATE TABLE IF NOT EXISTS messages (

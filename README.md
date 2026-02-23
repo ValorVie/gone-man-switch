@@ -4,11 +4,17 @@ Gone Man's Switch is a simple web application that allows you to create **messag
 
 Topics in this page:
 - [Features](#features)
-- [Installation Setup](#installation--setup)
+- [Installation / Setup](#installation--setup)
 - [Local Development](#local-development)
 - [Documentation](#documentation)
-- [Say Thanks](#say-thanks)
+  - [Messages](#messages)
+  - [Account Module](#account-module)
+    - [Daily Check-in Reminders](#daily-check-in-reminders)
+    - [Telegram Webhook](#telegram-webhook-for-inline-button-support)
+  - [System Module](#system-module)
+  - [Users Module](#users-module)
 - [FAQ](#faq)
+- [Say Thanks](#say-thanks)
 - [Screenshots](#screenshots)
 
 ## Features
@@ -17,6 +23,7 @@ Topics in this page:
 
 - Create messages that will be delivered when you are absent (gone) for a certain period
 - Receive check-in notifications via Email, SMS or Telegram
+- Daily check-in reminders: receive a daily reminder to confirm you are still available, with a one-click check-in link (no login required). Telegram users can check in directly with an inline button without leaving the app
 - Deliver messages through via Email, SMS or Telegram
 - Choose to encrypt the content of your messages
 - Test your settings with testing Emails, SMS and Telegram messages
@@ -43,18 +50,22 @@ services:
       - './:/app/data'
     ports:
       - '3000:3000'
-    # environment:
-    #  - 'SERVER_URL=https://yourcustomdomain'
-    #  - 'COOKIE_SESSION_SECRET=any-secret-random-string-will-do'
-    #  - 'MESSAGE_ENCRYPTION_PASSWORD=any-secret-string-will-do'
-    # This example uses Microsoft SMTP server configs, you can use any SMTP service
-    #  - 'SMTP_HOST=smtp-mail.outlook.com'
-    #  - 'SMTP_PORT=587'
-    #  - 'SMTP_SECURE=false'
-    #  - 'SMTP_FROM=youremail@hotmail.com'
-    #  - 'SMTP_USERNAME=youremail@hotmail.com'
-    #  - 'SMTP_PASSWORD=your-app-password'
-    #  - 'SMTP_AUTH_MECHANISM=Login'
+    environment:
+      - 'SERVER_URL=https://yourcustomdomain'
+      - 'COOKIE_SESSION_SECRET=any-secret-random-string-will-do'
+      - 'MESSAGE_ENCRYPTION_PASSWORD=any-secret-string-will-do'
+      # Daily check-in reminders (optional)
+      # - 'DAILY_CHECKIN_JOB_CRON=0 9 * * *'
+      # Telegram inline button support (optional, requires HTTPS)
+      # - 'TELEGRAM_WEBHOOK_SECRET=any-secret-random-string-will-do'
+      # SMTP configuration (this example uses Microsoft SMTP)
+      # - 'SMTP_HOST=smtp-mail.outlook.com'
+      # - 'SMTP_PORT=587'
+      # - 'SMTP_SECURE=false'
+      # - 'SMTP_FROM=youremail@hotmail.com'
+      # - 'SMTP_USERNAME=youremail@hotmail.com'
+      # - 'SMTP_PASSWORD=your-app-password'
+      # - 'SMTP_AUTH_MECHANISM=Login'
     restart: on-failure
     image: jhonderson/gone-man-switch:latest
 ```
@@ -83,6 +94,8 @@ Additional environment variables you can configure:
 - `SQLITE_DB_PATH`: SQLite database path
 - `CHECKIN_NOTIFICATIONS_JOB_CRON`: [Cron schedule expression](https://www.npmjs.com/package/node-schedule#cron-style-scheduling) for the job that sends check-in notifications. It runs daily at 5:00 pm UTC by default (`0 17 * * *`)
 - `MESSAGES_JOB_CRON`: [Cron schedule expression](https://www.npmjs.com/package/node-schedule#cron-style-scheduling) for the job that delivers messages. It runs daily at 6:00 pm UTC by default (`0 18 * * *`)
+- `DAILY_CHECKIN_JOB_CRON`: [Cron schedule expression](https://www.npmjs.com/package/node-schedule#cron-style-scheduling) for the daily check-in reminder job. It runs daily at 9:00 am UTC by default (`0 9 * * *`)
+- `TELEGRAM_WEBHOOK_SECRET`: Shared secret used to validate incoming Telegram webhook requests (`X-Telegram-Bot-Api-Secret-Token`)
 
 Unless you plan to respond to your check-in notifications from within your local network, we recommend exposing this web application to the public using a reverse proxy and your custom domain provider.
 
@@ -149,6 +162,7 @@ By default, the message content is stored as plain text in the system's database
 Using the account module you can:
 - Update your account information (such as username), or change your password
 - Update your check-in destinations. These are the delivery channels the system will use to send you check-in notifications
+- Configure daily check-in reminders. See more in the [_Daily Check-in Reminders_](#daily-check-in-reminders) section
 - Update your account level settings: Configuration for SMTP, SMS and Telegram
 - Test your settings by sending test Emails, SMS and telegram messages
 
@@ -158,6 +172,66 @@ This is where you specify where should the system send you check-in notification
 - Email: Specify a comma-separated list of destination emails (recipients)
 - SMS: Specify a SMS service provider and a comma-separated list of destination phone numbers
 - Telegram: Specify a comma-separated list of Telegram chat-ids where the messages will be delivered. See how to get the chat ids in the [_Telegram_](#telegram) section
+
+#### Daily Check-in Reminders
+
+Instead of relying solely on logging into the website to stay active, you can enable **daily check-in reminders**. When enabled, the system will send you a daily reminder through your chosen channels (Email, SMS, or Telegram) if you haven't checked in yet that day. This is the easiest way to stay active without having to log in every day.
+
+##### Setup
+
+To enable daily check-in reminders, go to _Account > Daily Check-in Reminders_ and:
+1. Check **Enable daily check-in reminders**
+2. Select which channels you want to receive reminders on (Email, SMS, Telegram). Only channels you have already configured in your [check-in destinations](#check-in-destinations) will be available
+3. Save your settings
+
+Once enabled, you will see your personal **Daily Check-in Link**. You can bookmark this link for quick one-click access — clicking it will check you in without requiring login.
+
+##### How it works
+
+1. Every day (by default at 9:00 AM UTC, configurable via `DAILY_CHECKIN_JOB_CRON`), the system checks if you have been active today
+2. If you **have** already been active (logged in or checked in), no reminder is sent
+3. If you **haven't**, the system sends a reminder through your selected channels:
+   - **Email / SMS**: Contains a check-in link — click it to confirm you are still available
+   - **Telegram**: Contains an inline **"✅ 確認簽到"** button — tap the button directly in Telegram to check in instantly without opening a browser. A backup link is also included in case the button doesn't work
+
+##### Daily reminders vs. Check-in notifications
+
+| | Daily Check-in Reminders | Check-in Notifications |
+|---|---|---|
+| **Purpose** | Routine daily attendance | Urgent alert after prolonged absence |
+| **When sent** | Every day if not yet active | After your configured absence period (e.g., 3 days) |
+| **Tone** | Casual and friendly | Urgent |
+| **Consequence of ignoring** | None by itself, but may eventually trigger a check-in notification | If not responded within the grace period, your messages will be delivered |
+
+Both can coexist — the daily reminders help you avoid triggering the check-in notifications entirely.
+
+##### Telegram inline button
+
+For the Telegram inline button to work, you need to configure a webhook. See the [Telegram Webhook](#telegram-webhook-for-inline-button-support) section for setup instructions.
+
+Without the webhook, daily check-in reminders via Telegram will still be sent with a backup link, but the inline button won't respond.
+
+##### Testing
+
+A test script is included to verify daily check-in reminders are working:
+
+```bash
+# Docker
+docker exec -it gonemanswitch node /app/scripts/test-daily-checkin.js [username]
+
+# Local development
+node scripts/test-daily-checkin.js [username]
+```
+
+The script will:
+1. Temporarily set your `last_checkin_at` to yesterday (simulating inactivity)
+2. Trigger the daily check-in reminder job
+3. Wait for you to click the check-in button in Telegram (or the link in Email/SMS)
+4. Verify that the check-in was recorded on the server
+5. Restore your `last_checkin_at` to now
+
+> [!NOTE]
+> Do not open the website while running this script, as logging in will also update your activity status and interfere with the test results.
 
 #### Account Level Settings
 
@@ -228,6 +302,36 @@ For instance, if the result were this:
 ```
 Your chat-id would be `123456789`.
 
+##### Telegram Webhook (for Inline Button support)
+
+If you want the Telegram inline button in daily check-in reminders to work, you need to configure a webhook so the system can receive button clicks from Telegram.
+
+**Prerequisites:**
+- Your application must be accessible via a **public HTTPS URL** (Telegram only sends webhooks to HTTPS endpoints)
+- `SERVER_URL` environment variable must be set to your public URL (e.g., `https://yourdomain.com`)
+
+**Setup:**
+
+1. Set the `TELEGRAM_WEBHOOK_SECRET` environment variable to any secret random string. This is used to validate that incoming webhook requests are genuinely from Telegram (via the `X-Telegram-Bot-Api-Secret-Token` header)
+2. Restart the application — the webhook will be registered automatically on startup for all configured Telegram bot tokens
+
+**How it works:**
+
+When a user taps the inline "✅ 確認簽到" button in Telegram:
+1. Telegram sends a callback query to `https://your-server-url/telegram/webhook`
+2. The system verifies the webhook secret and the sender's identity
+3. The system updates the user's last check-in time
+4. The system sends a "✅ 已簽到！" confirmation toast back to Telegram
+
+**Security:**
+- The webhook secret prevents unauthorized requests from reaching your server
+- The sender's Telegram user ID is verified against the user's configured chat IDs, preventing other users from checking in on someone else's behalf
+
+**Troubleshooting:**
+- If the inline button doesn't respond, verify that `TELEGRAM_WEBHOOK_SECRET` is set and `SERVER_URL` points to your public HTTPS URL
+- You can check the webhook status using the Telegram Bot API: `https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getWebhookInfo`. Look for `last_error_date` and `last_error_message` fields to diagnose delivery issues
+- Without the webhook, the inline button won't work, but the backup check-in link in the message will always function
+
 #### Test Your Settings
 
 You can check if your settings (SMTP, SMS and Telegram) are valid by going to _Account > Account Level Settings > Test Your Settings_. You can send test Emails, SMS and Telegram messages. The system will let you know of any error while sending these messages.
@@ -281,6 +385,44 @@ Then 2 things may happen:
 2. Check the system logs by running `docker logs gonemanswitch`. All important messages, including errors, will be in the logs. For instance, the message `Message with id xxx could not be delivered` means that there was a problem delivering your message, and you will also see more details about the problem: `Error delivering message by SMS: <more details>`.
 3. Keep in mind that every time you interact with the website (I.e you open the website while logged in), the system will interprete that as you being available and will mark your checkin notifications as acknowledged. So for a message to be delivered you need to stop interacting with the website for as long as the time period you configure in the message section *Send me a check-in notification if I am absent for more than...*, plus the time period at *Deliver this message if I don't respond to my check-in notification after...*
 4. There could be 1 day of delay in receiving your check-in notification: Let's say you create a message on December 9th, specifying that you want to receive check-in notifications if you are absent for more than **1 day**. Let's also say that you logout the same day at 5:01 pm UTC and you stop interacting with the system. By default the check-in notifications job will run on December 10th at 5:00 pm UTC, but since it hasn't been a day since your last interaction, but 23 hours and 59 minutes only, the check-in notification won't be delivered on December 10th as you would expect, and it will be delivered on December 11th 5:00 pm instead.
+
+### Do I have to log in every day to stay active?
+
+No. There are three ways to stay active without logging in:
+
+1. **Daily check-in reminders** (recommended): Enable in _Account > Daily Check-in Reminders_. You will receive a daily notification via Email, SMS, or Telegram. Click the link or tap the Telegram button to confirm you are still available — no login required.
+2. **Bookmark your daily check-in link**: Once daily reminders are enabled, you will see a personal check-in link in the settings page. Bookmark it for one-click check-in from any device.
+3. **Use the check-in link from notifications**: When you receive a check-in notification (the urgent one after your absence period), clicking the link will also mark you as active.
+
+See the [Daily Check-in Reminders](#daily-check-in-reminders) section for setup instructions.
+
+### What is the difference between daily check-in reminders and check-in notifications?
+
+These are two separate systems that serve different purposes:
+
+- **Daily check-in reminders** are proactive. They are sent every day (if you haven't been active yet) as a low-friction way to maintain your activity status. They have a casual, friendly tone and missing one has no direct consequence.
+- **Check-in notifications** are reactive. They are triggered only after your configured absence period (e.g., 3 days without any activity). They are a more urgent alert, and if you don't respond within the configured grace period, your messages will be delivered to the recipients.
+
+Both can coexist — enabling daily reminders helps you avoid ever triggering the urgent check-in notifications. Think of daily reminders as a gentle nudge, and check-in notifications as the actual safety mechanism.
+
+### Telegram messages / webhooks are failing with "fetch failed" in Docker
+
+This is typically caused by Node.js 20+'s "Happy Eyeballs" algorithm (`autoSelectFamily`), which tries both IPv4 and IPv6 connections simultaneously. In Docker networks that can resolve IPv6 DNS but cannot route IPv6 traffic, this causes all outbound HTTPS requests to time out.
+
+The application includes a built-in fix (`setDefaultAutoSelectFamily(false)` in `bin/www`) that disables this behavior. If you are running a custom setup and encounter this issue, you can also set the following in your Docker environment:
+```yaml
+environment:
+  - 'NODE_OPTIONS=--dns-result-order=ipv4first'
+```
+
+You can verify the issue by running inside the container:
+```bash
+# This should work (wget has its own fallback):
+wget -q -O - https://api.telegram.org/
+
+# This will fail if the issue is present:
+node -e "fetch('https://api.telegram.org/').then(r => console.log(r.status)).catch(e => console.error(e.cause?.code))"
+```
 
 ### What happens to the message information once it is delivered?
 

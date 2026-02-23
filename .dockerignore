@@ -3,6 +3,22 @@ npm-debug.log
 README.md
 .env
 .gitignore
+.gitattributes
+.editorconfig
 .git/
 .github/
 screenshots
+tests
+
+# AI tools and instruction files
+.agent/
+.claude/
+.codex/
+.gemini/
+.opencode/
+.standards/
+openspec/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+INSTRUCTIONS.md

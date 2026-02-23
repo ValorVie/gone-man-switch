@@ -37,7 +37,7 @@ async function sendMessageBySMS(smsSettings, { serviceProvider, phoneNumbers }, 
   }
 }
 
-async function sendMessageByTelegram(telegramSettings, { parseMode, chatIds }, text) {
+async function sendMessageByTelegram(telegramSettings, { parseMode, chatIds, replyMarkup }, text) {
   if (!telegramSettings) {
     throw new Error("Can't send message by Telegram because Telegram settings are missing");
   }
@@ -45,7 +45,8 @@ async function sendMessageByTelegram(telegramSettings, { parseMode, chatIds }, t
     await sendMessage(telegramSettings, {
       chatId,
       text,
-      parseMode
+      parseMode,
+      replyMarkup,
     });
   }
 }

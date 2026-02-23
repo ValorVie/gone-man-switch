@@ -26,6 +26,8 @@ const getSystemSettings = () => {
       serverUrl: (process.env.SERVER_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, ""),
       checkinNotificationsJobCron: process.env.CHECKIN_NOTIFICATIONS_JOB_CRON || '0 17 * * *',
       messagesJobCron: process.env.MESSAGES_JOB_CRON || '0 18 * * *',
+      dailyCheckinJobCron: process.env.DAILY_CHECKIN_JOB_CRON || '0 9 * * *',
+      telegramWebhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET,
       email: {
         subject: "Gone Man's Switch - Check-in Notification",
         bodyFormat: "Hello,\n\nCould you please confirm you are still available using the following link?: %s\n\nThanks,\nGone Man's Switch",

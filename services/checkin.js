@@ -1,4 +1,5 @@
 const { getDb } = require('../db/sqlite');
+const crypto = require('crypto');
 const usersService = require('./users');
 
 /**
@@ -19,13 +20,17 @@ const getUsersNeedingCheckin = async () => {
 }
 
 const createCheckinNotificationForUser = async (userId) => {
-  const notificationId = require('crypto').randomBytes(64).toString('hex');
+  const notificationId = crypto.randomBytes(64).toString('hex');
   await getDb().run('INSERT INTO checkin_notifications(id, user_id, sent_at) VALUES (:id, :user_id, :sent_at)', {
     ':id': notificationId,
     ':user_id': userId,
     ':sent_at': new Date().toISOString()
   });
   return notificationId;
+}
+
+const generateDailyCheckinToken = () => {
+  return crypto.randomBytes(32).toString('hex');
 }
 
 /**
@@ -51,6 +56,18 @@ const doCheckinByUserId = async (userId) => {
   await getDb().run('DELETE FROM checkin_notifications WHERE user_id = ?', userId);
 }
 
+/**
+ * Given a daily check-in token, finds the user and performs check-in.
+ */
+const doCheckinByDailyToken = async (token) => {
+  const user = await getDb().get('SELECT id FROM users WHERE daily_checkin_token = ?', token);
+  if (!user) {
+    return false;
+  }
+  await doCheckinByUserId(user.id);
+  return true;
+}
+
 const deleteCheckinNotification = async (id) => {
   await getDb().run('DELETE FROM checkin_notifications WHERE id = ?', id);
 }
@@ -73,8 +90,10 @@ const deleteOrphanCheckinNotifications = async () => {
 module.exports = {
   getUsersNeedingCheckin,
   createCheckinNotificationForUser,
+  generateDailyCheckinToken,
   doCheckin,
   doCheckinByUserId,
+  doCheckinByDailyToken,
   deleteCheckinNotification,
   deleteOrphanCheckinNotifications,
 }

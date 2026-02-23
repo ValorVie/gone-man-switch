@@ -90,6 +90,70 @@ block content
 
   hr
 
+  form(method='post', action='/account/dailyCheckin')
+    h1.h3.mb-3.font-weight-normal(id='dailycheckinreminder') Daily Check-in Reminder
+    p.text-muted Receive a lightweight daily reminder to confirm you are still available.
+
+    div.form-group.row
+      div.col-sm-3
+        label.col-form-label(for='dailyCheckinEnabled') Enable Daily Reminder
+      div.col-sm-9
+        div.form-check
+          input.form-check-input(type='checkbox', name='dailyCheckinEnabled', id='dailyCheckinEnabled', checked=user.dailyCheckinEnabled)
+          label.form-check-label(for='dailyCheckinEnabled') Send reminders only when you have not checked in today
+
+    div.form-group
+      label Channels
+      div.form-check
+        input.form-check-input(type='checkbox', name='dailyCheckinChannels', id='dailyCheckinChannelEmail', value='email', checked=user.dailyCheckinEmailEnabled, disabled=!user.dailyCheckinCanUseEmail)
+        label.form-check-label(for='dailyCheckinChannelEmail') Email
+      div.form-check
+        input.form-check-input(type='checkbox', name='dailyCheckinChannels', id='dailyCheckinChannelSMS', value='sms', checked=user.dailyCheckinSMSEnabled, disabled=!user.dailyCheckinCanUseSMS)
+        label.form-check-label(for='dailyCheckinChannelSMS') SMS
+      div.form-check
+        input.form-check-input(type='checkbox', name='dailyCheckinChannels', id='dailyCheckinChannelTelegram', value='telegram', checked=user.dailyCheckinTelegramEnabled, disabled=!user.dailyCheckinCanUseTelegram)
+        label.form-check-label(for='dailyCheckinChannelTelegram') Telegram
+      small.form-text.text-muted Channels are based on your configured check-in destinations.
+
+    if user.dailyCheckinLink
+      div.form-group
+        label(for='dailyCheckinLink') Daily Check-in Link
+        div.input-group
+          input.form-control(type='text', id='dailyCheckinLink', readonly, value=user.dailyCheckinLink)
+          div.input-group-append
+            button.btn.btn-outline-secondary(type='button', id='copyDailyCheckinLink') Copy
+    else
+      p.text-muted A check-in link will be generated once daily reminders are enabled.
+
+    div.row
+      div.col-md-3
+        button.btn.btn-secondary.btn-block(type='submit') Update Daily Reminder
+
+    +showErrors(errorsUpdatingDailyCheckin)
+
+  if user.dailyCheckinToken
+    form(method='post', action='/account/dailyCheckin/regenerateToken')
+      div.row
+        div.col-md-3
+          button.btn.btn-outline-secondary.btn-block(type='submit') Regenerate Check-in Link
+
+  script.
+    (function () {
+      var copyButton = document.getElementById('copyDailyCheckinLink');
+      if (!copyButton) {
+        return;
+      }
+      copyButton.addEventListener('click', function () {
+        var linkInput = document.getElementById('dailyCheckinLink');
+        if (!linkInput) {
+          return;
+        }
+        linkInput.select();
+        linkInput.setSelectionRange(0, linkInput.value.length);
+        document.execCommand('copy');
+      });
+    })();
+
   form(method='post', action='/account/settings')
     h1.h3.mb-3.font-weight-normal(id='accountlevelsettings') Account Level Settings
 
@@ -213,4 +277,3 @@ block content
   if testMessageResult
     br
     div.alert.alert-dark= testMessageResult
-

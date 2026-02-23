@@ -4,6 +4,10 @@
  * Module dependencies.
  */
 
+// Disable Happy Eyeballs (autoSelectFamily) to prevent IPv6 connection
+// timeouts in Docker networks that resolve IPv6 DNS but can't route IPv6 traffic
+require('net').setDefaultAutoSelectFamily(false);
+
 if (process.env.NODE_ENV !== 'production') {
   require('dotenv').config();
 }

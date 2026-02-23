@@ -1,5 +1,6 @@
 const asyncHandler = require("express-async-handler");
 const usersService = require('../services/users');
+const checkinService = require('../services/checkin');
 const deliveryService = require('../services/delivery/delivery');
 
 const systemSettings = require('../services/system').getSystemSettings();
@@ -109,6 +110,87 @@ exports.updateSettings = asyncHandler(async (req, res, next) => {
   res.redirect('/account');
 });
 
+exports.getDailyCheckinSettings = asyncHandler(async (req, res) => {
+  const user = await usersService.getUser(req.session.userId);
+  if (!user) {
+    res.sendStatus(404);
+    return;
+  }
+
+  const dailyCheckin = normalizeDailyCheckinSettings(user.settings?.dailyCheckin);
+  res.json({
+    enabled: dailyCheckin.enabled,
+    channels: dailyCheckin.channels,
+    token: user.dailyCheckinToken,
+    link: user.dailyCheckinToken ? buildDailyCheckinUrl(user.dailyCheckinToken) : null,
+  });
+});
+
+exports.updateDailyCheckinSettings = asyncHandler(async (req, res) => {
+  const user = await usersService.getUser(req.session.userId);
+  if (!user) {
+    res.redirect('/account/logout');
+    return;
+  }
+
+  const enabled = req.body.dailyCheckinEnabled == 'on';
+  const channels = parseDailyCheckinChannels(req);
+  const filteredChannels = channels.filter((channel) => !!user.checkinDestinations[channel]);
+
+  if (enabled && !filteredChannels.length) {
+    res.render('account', {
+      title: 'Account',
+      user: await getUserInformationForDisplay(req.session.userId),
+      errorsUpdatingDailyCheckin: ['Enable at least one destination (Email, SMS or Telegram) for daily check-in reminders'],
+    });
+    return;
+  }
+
+  const settings = user.settings || {};
+  settings.dailyCheckin = {
+    enabled,
+    channels: filteredChannels,
+  };
+
+  try {
+    await usersService.updateUserSettings(req.session.userId, settings);
+
+    if (enabled && !user.dailyCheckinToken) {
+      await usersService.updateUserDailyCheckinToken(req.session.userId, checkinService.generateDailyCheckinToken());
+    }
+  } catch (err) {
+    res.render('account', {
+      title: 'Account',
+      user: await getUserInformationForDisplay(req.session.userId),
+      errorsUpdatingDailyCheckin: [err.message],
+    });
+    return;
+  }
+
+  res.redirect('/account#dailycheckinreminder');
+});
+
+exports.regenerateDailyCheckinToken = asyncHandler(async (req, res) => {
+  const user = await usersService.getUser(req.session.userId);
+  if (!user) {
+    res.redirect('/account/logout');
+    return;
+  }
+
+  try {
+    await usersService.updateUserDailyCheckinToken(req.session.userId, checkinService.generateDailyCheckinToken());
+  } catch (err) {
+    res.render('account', {
+      title: 'Account',
+      user: await getUserInformationForDisplay(req.session.userId),
+      errorsUpdatingDailyCheckin: [err.message],
+    });
+    return;
+  }
+
+  res.redirect('/account#dailycheckinreminder');
+});
+
 exports.sendTestEmail = asyncHandler(async (req, res, next) => {
   sendTestMessageCommonHandler(req, res, async (user) => {
     await deliveryService.sendMessageByEmail(user.settings.smtp || systemSettings.smtp,
@@ -172,10 +254,12 @@ const getUserInformationForDisplay = async (id) => {
   if (user) {
     const flattenedDestinationFields = flatDestinations(user.checkinDestinations);
     const flattenedSettingsFields = flatSettings(user.settings);
+    const flattenedDailyCheckinFields = flatDailyCheckin(user.settings, user.checkinDestinations, user.dailyCheckinToken);
     return {
       ...user,
       ...flattenedDestinationFields,
       ...flattenedSettingsFields,
+      ...flattenedDailyCheckinFields,
     };
   }
   return undefined;
@@ -224,6 +308,45 @@ const flatSettings = (settings) => {
     flattenedSettingsFields.hasTelegramBotToken = !!settings.telegram.botToken;
   }
   return flattenedSettingsFields;
+}
+
+const flatDailyCheckin = (settings, destinations, dailyCheckinToken) => {
+  const dailyCheckinSettings = normalizeDailyCheckinSettings(settings?.dailyCheckin);
+  return {
+    dailyCheckinEnabled: dailyCheckinSettings.enabled,
+    dailyCheckinEmailEnabled: dailyCheckinSettings.channels.includes('email'),
+    dailyCheckinSMSEnabled: dailyCheckinSettings.channels.includes('sms'),
+    dailyCheckinTelegramEnabled: dailyCheckinSettings.channels.includes('telegram'),
+    dailyCheckinCanUseEmail: !!destinations.email,
+    dailyCheckinCanUseSMS: !!destinations.sms,
+    dailyCheckinCanUseTelegram: !!destinations.telegram,
+    dailyCheckinToken,
+    dailyCheckinLink: dailyCheckinToken ? buildDailyCheckinUrl(dailyCheckinToken) : null,
+  };
+}
+
+const normalizeDailyCheckinSettings = (dailyCheckinSettings) => {
+  return {
+    enabled: !!dailyCheckinSettings?.enabled,
+    channels: Array.isArray(dailyCheckinSettings?.channels)
+      ? dailyCheckinSettings.channels.filter((channel) => ['email', 'sms', 'telegram'].includes(channel))
+      : [],
+  };
+}
+
+const parseDailyCheckinChannels = (req) => {
+  if (!req.body.dailyCheckinChannels) {
+    return [];
+  }
+  const rawChannels = Array.isArray(req.body.dailyCheckinChannels)
+    ? req.body.dailyCheckinChannels
+    : [req.body.dailyCheckinChannels];
+
+  return [...new Set(rawChannels.filter((channel) => ['email', 'sms', 'telegram'].includes(channel)))];
+}
+
+const buildDailyCheckinUrl = (token) => {
+  return `${systemSettings.checkin.serverUrl}/checkin/daily/${token}`;
 }
 
 const parseDestinations = (req) => {

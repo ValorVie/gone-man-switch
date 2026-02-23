@@ -13,8 +13,8 @@ const createUser = async ({username, password, passwordConfirmation, role}) => {
     throw new Error("Wanted username is not available");
   }
   const passwordHash = bcrypt.hashSync(password, 10);
-  await getDb().run(`INSERT INTO users(id, username, password_hash, role, created_at, last_checkin_at, checkin_destinations, settings)
-                      VALUES (:id, :username, :password_hash, :role, :created_at, :last_checkin_at, :checkin_destinations, :settings)`, {
+  await getDb().run(`INSERT INTO users(id, username, password_hash, role, created_at, last_checkin_at, checkin_destinations, settings, daily_checkin_token)
+                      VALUES (:id, :username, :password_hash, :role, :created_at, :last_checkin_at, :checkin_destinations, :settings, :daily_checkin_token)`, {
     ':id': require('crypto').randomUUID(),
     ':username': username,
     ':password_hash': passwordHash,
@@ -23,13 +23,14 @@ const createUser = async ({username, password, passwordConfirmation, role}) => {
     ':last_checkin_at': new Date().toISOString(),
     ':checkin_destinations': '{}',
     ':settings': '{}',
+    ':daily_checkin_token': null,
   });
 }
 
 const getUser = async (id) => {
   return parseUser(await getDb().get(`
     SELECT id, username, role, created_at AS createdAte, last_checkin_at AS lastCheckinAt,
-    checkin_destinations AS checkinDestinations, settings
+    checkin_destinations AS checkinDestinations, settings, daily_checkin_token AS dailyCheckinToken
     FROM users WHERE id = ?`, id));
 }
 
@@ -66,6 +67,10 @@ const updateUser = async ({id, username, currentPassword, newPassword, passwordC
 
 const updateUserLastCheckin = async (id) => {
   await getDb().run("UPDATE users SET last_checkin_at = ? WHERE id = ?", new Date().toISOString(), id);
+}
+
+const updateUserDailyCheckinToken = async (id, token) => {
+  await getDb().run('UPDATE users SET daily_checkin_token = ? WHERE id = ?', token, id);
 }
 
 const deleteUser = async (id) => {
@@ -118,23 +123,57 @@ const updateUserCheckinDestinations = async (id, checkinDestinations) => {
 
 const updateUserSettings = async (id, settings) => {
   const { currentSettingsStr } = await getDb().get('SELECT settings AS currentSettingsStr FROM users WHERE id = ?', id);
-  const currentSettings = JSON.parse(currentSettingsStr);
+  const currentSettings = JSON.parse(currentSettingsStr || '{}');
+
+  const mergedSettings = {
+    ...currentSettings,
+    ...settings,
+  };
+
+  if (currentSettings.smtp || settings.smtp) {
+    mergedSettings.smtp = {
+      ...(currentSettings.smtp || {}),
+      ...(settings.smtp || {}),
+    };
+  }
+
+  if (currentSettings.sms || settings.sms) {
+    mergedSettings.sms = {
+      ...(currentSettings.sms || {}),
+      ...(settings.sms || {}),
+    };
+    if (currentSettings.sms?.twilio || settings.sms?.twilio) {
+      mergedSettings.sms.twilio = {
+        ...(currentSettings.sms?.twilio || {}),
+        ...(settings.sms?.twilio || {}),
+      };
+    }
+  }
+
+  if (currentSettings.telegram || settings.telegram) {
+    mergedSettings.telegram = {
+      ...(currentSettings.telegram || {}),
+      ...(settings.telegram || {}),
+    };
+  }
+
   if (currentSettings.smtp && currentSettings.smtp.password) {
-    settings.smtp = settings.smtp || {};
-    settings.smtp.password ||= currentSettings.smtp?.password;
+    mergedSettings.smtp = mergedSettings.smtp || {};
+    mergedSettings.smtp.password ||= currentSettings.smtp.password;
   }
   if (currentSettings.sms && currentSettings.sms.twilio
     && currentSettings.sms.twilio.authToken) {
-    settings.sms = settings.sms || {};
-    settings.sms.twilio = settings.sms.twilio || {};
-    settings.sms.twilio.authToken ||= currentSettings.sms.twilio.authToken;
+    mergedSettings.sms = mergedSettings.sms || {};
+    mergedSettings.sms.twilio = mergedSettings.sms.twilio || {};
+    mergedSettings.sms.twilio.authToken ||= currentSettings.sms.twilio.authToken;
   }
   if (currentSettings.telegram && currentSettings.telegram.botToken) {
-    settings.telegram = settings.telegram || {};
-    settings.telegram.botToken ||= currentSettings.telegram.botToken;
+    mergedSettings.telegram = mergedSettings.telegram || {};
+    mergedSettings.telegram.botToken ||= currentSettings.telegram.botToken;
   }
+
   await getDb().run("UPDATE users SET settings = ? WHERE id = ?",
-    JSON.stringify(settings), id);
+    JSON.stringify(mergedSettings), id);
 }
 
 const isUsernameInUse = async (username) => {
@@ -157,6 +196,7 @@ module.exports = {
   getUser,
   updateUser,
   updateUserLastCheckin,
+  updateUserDailyCheckinToken,
   deleteUser,
   getAllUsers,
   getUserByUsernameAndPassword,
